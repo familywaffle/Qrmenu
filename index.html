@@ -149,7 +149,7 @@ function watchTables(){unsubT&&unsubT();unsubT=null;if(admin)unsubT=onSnapshot(c
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 onAuthStateChanged(auth,async u=>{staff=admin=false;D.me=u;
  if(u&&u.emailVerified){const em=(u.email||"").toLowerCase();try{admin=(await getDoc(doc(db,"admins",em))).exists();staff=admin||(await getDoc(doc(db,"staff",em))).exists()}catch(e){}}
- if(admin){stopSnap();startCols();schedPub()}else startSnap();
+ if(admin){stopSnap();startCols();schedPub();if(!_cl){_cl=1;setTimeout(cleanOld,5000)}}else startSnap();
  watchOrders();watchTables();if(admin)loadRep();draw()});
 const shrink=f=>new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,400/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.66))};im.onerror=rej;im.src=u});
 async function seedDb(){const x=seed(),b=writeBatch(db);delete x.s.n;b.set(doc(db,"settings","main"),x.s);x.cats.forEach((c,i)=>b.set(doc(db,"categories",c.id),{name:c.name,order:i}));x.items.forEach((it,k)=>{const{id,...r}=it;b.set(doc(db,"items",id),{...r,sold:false,order:k})});await b.commit()}
@@ -159,6 +159,9 @@ async function reseedMenu(){const x=seed(),p=Date.now().toString(36)+"-",ops=[];
  x.cats.forEach((c,i)=>ops.push(b=>b.set(doc(db,"categories",p+c.id),{name:c.name,order:i})));
  x.items.forEach((it,i)=>{const{id,c,...r}=it;ops.push(b=>b.set(doc(db,"items",p+id),{...r,c:p+c,sold:false,order:i}))});
  for(let i=0;i<ops.length;i+=300){const b=writeBatch(db);ops.slice(i,i+300).forEach(f=>f(b));await b.commit()}}
+let _cl=0;
+async function cleanOld(){if(!admin)return 0;let tot=0;try{const lim=Timestamp.fromMillis(Date.now()-90*864e5);
+ for(let r=0;r<10;r++){const q=await getDocs(query(collection(db,"orders"),where("t","<",lim),orderBy("t"),limit(400)));if(q.empty)break;const b=writeBatch(db);q.docs.forEach(d=>b.delete(d.ref));await b.commit();tot+=q.size;if(q.size<400)break}}catch(e){console.warn("temizlik",e)}return tot}
 async function makeTables(){const n=Math.min(200,Math.max(1,+$("#tc").value||0)),b=writeBatch(db);for(let i=1;i<=n;i++)if(!D.tables.some(t=>t.id==String(i)))b.set(doc(db,"tables",String(i)),{key:rk()});await b.commit()}
 async function addTable(){const n=Math.max(0,...D.tables.map(t=>+t.id||0))+1;await setDoc(doc(db,"tables",String(n)),{key:rk()})}
 function clearMine(){my=null;try{sessionStorage.removeItem("my")}catch(e){}if(!staff)D.orders=[];watchOrders()}
@@ -171,7 +174,7 @@ async function loadRep(){const v=$("#rd")?.value||D.rd||today();D.rd=v;const a=n
 const repCard=()=>{const R=D.rep||[],dn=R.filter(o=>o.st=="done"),ip=R.filter(o=>o.st=="new"||o.st=="preparing").length,cx=R.filter(o=>o.st=="cancelled").length,ciro=dn.reduce((a,o)=>a+(o.total??ototal(o)),0),cnt={};
  dn.forEach(o=>(o.lines||[]).forEach(l=>{cnt[l.id]=(cnt[l.id]||0)+Math.min(99,Math.max(1,Math.floor(+l.q)||1))}));
  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,q])=>`<div class="row"><span>${esc(D.items.find(i=>i.id==id)?.n||"Silinmiş ürün")}</span><b>${q} adet</b></div>`).join("");
- return `<div class="card"><h3>Günlük ciro ve rapor</h3><div style="display:flex;gap:8px"><input type="date" id="rd" data-rd value="${esc(D.rd||today())}"><button class="btn alt" data-rep>Yenile</button></div><div class="big" style="margin-top:8px">${tl(ciro)}</div><div class="muted">${dn.length} tamamlanan · ${ip} devam eden · ${cx} iptal${dn.length?` · ortalama sepet ${tl(Math.round(ciro/dn.length))}`:""}</div>${top?`<h3 style="margin-top:12px;font-size:20px">En çok satanlar</h3>${top}`:""}</div>`};
+ return `<div class="card"><h3>Günlük ciro ve rapor</h3><div style="display:flex;gap:8px"><input type="date" id="rd" data-rd value="${esc(D.rd||today())}"><button class="btn alt" data-rep>Yenile</button></div><div class="big" style="margin-top:8px">${tl(ciro)}</div><div class="muted">${dn.length} tamamlanan · ${ip} devam eden · ${cx} iptal${dn.length?` · ortalama sepet ${tl(Math.round(ciro/dn.length))}`:""}</div>${top?`<h3 style="margin-top:12px;font-size:20px">En çok satanlar</h3>${top}`:""}<p class="muted" style="margin-top:10px">90 günden eski siparişler Yönetim sayfası açılınca otomatik silinir.</p><button class="btn alt" data-clean>Eski siparişleri şimdi temizle</button></div>`};
 const qrSvg=u=>{const q=qrcode(0,"M");q.addData(u);q.make();const v=q.createSvgTag(4,0),m=v.match(/width="(\d+)"/);return m?v.replace("<svg ",`<svg viewBox="0 0 ${m[1]} ${m[1]}" `):v};
 const qrTile=(label,u)=>`<div class="qrt"><div class="qw">${qrSvg(u)}</div><b>${esc(label)}</b></div>`;
 const tablesCardT=()=>`<div class="card"><h3>Masalar ve QR kodları</h3><p class="muted">Masa sayısını yazıp oluşturun, sonradan "Masa ekle" ile artırabilirsiniz. Her masanın QR kodu kendine özeldir ve otomatik oluşur.</p><div style="display:flex;gap:8px"><input id="tc" type="number" min="1" max="200" value="${D.tables.length||10}" aria-label="Masa sayısı"><button class="btn" data-mk>Masaları oluştur</button><button class="btn alt" data-at>+ Masa ekle</button></div><div style="margin-top:10px"><button class="btn alt" data-print>QR kodlarını yazdır</button></div></div><div class="card qrsheet"><h3 class="noprint" style="margin-bottom:8px">QR kodları</h3><div class="qrgrid"><div>${qrTile("Genel menü",base)}</div>${[...D.tables].sort((a,b)=>a.id-b.id).map(t=>`<div>${qrTile("Masa "+t.id,base+"?masa="+t.id+"&k="+t.key)}<button class="btn bad noprint" style="width:100%;margin-top:6px" data-dt="${esc(t.id)}">Masayı sil</button></div>`).join("")}</div></div>`;
@@ -295,7 +298,7 @@ function login(t){const u=D.me;return `<div class="wrap" style="text-align:cente
 
 let _r="",_sk="";
 function draw(){applyTheme();applyBg();navr();const r=route(),y=scrollY,sc=document.querySelector(".sheet>div"),sk=sheet+"|"+(osel&&osel.id),st=sc&&_sk===sk?sc.scrollTop:0;$("#app").innerHTML=(r=="kasa"?kasa():r=="yonetim"?yon():menu())+(sheet=="cart"?cartSheet():"")+(sheet=="opt"?optSheet():"")+(zoom?zoomView():"")+(readyId?readyView():"");if(_r===r&&y)scrollTo(0,y);const nn=document.querySelector(".sheet>div");if(nn)nn.scrollTop=st;_sk=sk;_r=r}
-document.addEventListener("click",async e=>{const t=e.target.closest("[data-notif],[data-rdy],[data-zoom],[data-zx],[data-a],[data-m],[data-tab],[data-go],[data-x],[data-send],[data-oi],[data-oc],[data-oadd],[data-xg],[data-xd],[data-xa],[data-xr],[data-xo],[data-snd],[data-test],[data-rcp],[data-act],[data-cancel],[data-edit],[data-clear],[data-at],[data-dt],[data-print],[data-rep],[data-login],[data-out],[data-so],[data-di],[data-ai],[data-ac],[data-dc],[data-close],[data-pal],[data-seed],[data-reseed],[data-dl],[data-ri],[data-mk]");if(!t)return;
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-notif],[data-rdy],[data-zoom],[data-zx],[data-a],[data-m],[data-tab],[data-go],[data-x],[data-send],[data-oi],[data-oc],[data-oadd],[data-xg],[data-xd],[data-xa],[data-xr],[data-xo],[data-snd],[data-test],[data-rcp],[data-act],[data-cancel],[data-edit],[data-clear],[data-at],[data-dt],[data-print],[data-rep],[data-login],[data-out],[data-so],[data-di],[data-ai],[data-ac],[data-dc],[data-close],[data-pal],[data-clean],[data-seed],[data-reseed],[data-dl],[data-ri],[data-mk]");if(!t)return;
  const d=t.dataset;if(d.close!==undefined&&e.target!==t)return;
  try{
  if(d.zoom){zoom=d.zoom}
@@ -327,6 +330,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-noti
  else if(d.dt){if(confirm("Masa "+d.dt+" silinsin mi? Bu masanın QR kodu çalışmaz olur."))await deleteDoc(doc(db,"tables",d.dt))}
  else if(d.notif!==undefined){try{await Notification.requestPermission()}catch(e){}}
  else if(d.rdy!==undefined){readyId=null;document.title=origTitle}
+ else if(d.clean!==undefined){const n=await cleanOld();alert(n+" eski sipariş silindi.")}
  else if(d.ri){if(confirm("Bu ürünün fotoğrafı silinsin mi?"))await updateDoc(doc(db,"items",d.ri),{img:deleteField()})}
  else if(d.dl!==undefined){dlQR();return}
  else if(d.print!==undefined){printQRs();return}
