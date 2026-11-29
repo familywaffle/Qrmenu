@@ -64,6 +64,30 @@ input[type=color]{height:42px;padding:3px;min-width:90px}
 .lb img{width:100%;max-width:560px;max-height:70vh;object-fit:contain;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 .lbc{display:flex;gap:12px;align-items:baseline;color:#f3ead8;font:600 24px "Cormorant Garamond",Georgia,serif}.lbc span{color:var(--gold)}
 .lbx{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:14px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.45);color:#fff;font-size:18px;cursor:pointer}
+/* görünüm yenilemesi */
+body{background:radial-gradient(900px 520px at 8% -8%,color-mix(in srgb,var(--gold) 16%,transparent),transparent 70%),radial-gradient(800px 480px at 105% 4%,color-mix(in srgb,var(--gold) 11%,transparent),transparent 70%),var(--bg);background-attachment:fixed}
+#bgl{overflow:hidden}.bigE{position:absolute;font-size:130px;opacity:.15;transform:rotate(-12deg)}
+.hero{padding:42px 0 22px}
+.hero h1{font-size:54px;line-height:1.1;text-shadow:0 4px 24px color-mix(in srgb,var(--gold) 35%,transparent)}
+.hero h1:after{content:"";display:block;width:90px;height:3px;border-radius:3px;margin:14px auto 0;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.hero p{font-size:17px;margin-top:12px}
+.wifi{background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(6px);border:1px solid color-mix(in srgb,var(--gold) 40%,var(--line))}
+.tabs{margin:0 -16px;padding:10px 16px;background:linear-gradient(var(--bg) 70%,transparent);backdrop-filter:blur(8px);scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{background:color-mix(in srgb,var(--card) 70%,transparent);padding:8px 18px;font-weight:500;transition:background .2s,color .2s}
+.tabs button.on{background:var(--gold);color:var(--bg);border-color:var(--gold);box-shadow:0 4px 14px color-mix(in srgb,var(--gold) 40%,transparent)}
+.cat{display:flex;align-items:center;gap:14px;font-size:32px;margin:30px 0 8px}
+.cat:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
+.item{background:linear-gradient(145deg,color-mix(in srgb,var(--card) 92%,transparent),color-mix(in srgb,var(--card) 70%,transparent));border:1px solid var(--line);border-radius:20px;padding:12px;margin:12px 0;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.item .ph{width:92px;height:92px;border-radius:16px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.item h3{font-size:22px;line-height:1.15}
+.item .p{display:inline-block;margin-top:4px;padding:2px 12px;border-radius:99px;background:color-mix(in srgb,var(--gold) 16%,transparent);font-weight:500}
+.btn{border-radius:99px;padding:10px 20px;box-shadow:0 4px 14px color-mix(in srgb,var(--gold) 28%,transparent)}
+.btn:active{transform:scale(.96)}.btn.alt,.btn.bad{box-shadow:none}
+.qty button{width:38px;height:38px;background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.bar{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:12px 14px 12px 20px;border:1px solid var(--gold);border-radius:22px;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);box-shadow:0 14px 40px rgba(0,0,0,.4);max-width:696px;margin:0 auto}
+.sheet>div{border-radius:26px 26px 0 0;border-top:1px solid var(--gold)}
+.card{border-radius:18px;background:color-mix(in srgb,var(--card) 85%,transparent)}
 @media print{body *{visibility:hidden}.qrsheet,.qrsheet *{visibility:visible}.qrsheet{position:absolute;left:0;top:0;width:100%;background:#fff;color:#000;border:0}.noprint{display:none!important}.qrt b{color:#000}}
 </style></head><body>
 <nav class="nav" id="nav"></nav>
@@ -82,15 +106,35 @@ orders:[]});
 // ===== AYARLAR: Firebase konsolundan aldığın değerleri yaz =====
 const FB={apiKey:"AIzaSyDzZpoKDgdAIWeFBNJTGuUnaxetinYm9_Q",authDomain:"waffleqrmenu.firebaseapp.com",projectId:"waffleqrmenu",appId:"1:388687935417:web:47299cf925d63c2057e868"};
 // ================================================================
-const app=initializeApp(FB),auth=getAuth(app),db=getFirestore(app);
+const APPCHECK_KEY=""; // reCAPTCHA v3 site anahtarı (boşsa App Check kapalı)
+const app=initializeApp(FB);
+if(APPCHECK_KEY){try{const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js");m.initializeAppCheck(app,{provider:new m.ReCaptchaV3Provider(APPCHECK_KEY),isTokenAutoRefreshEnabled:true})}catch(e){console.warn("AppCheck",e)}}
+const auth=getAuth(app),db=getFirestore(app);
 const DEF={showDesc:true,showWifi:true,font:"pacifico",title:"Menü",desc:"",wifi:"",self:true,msg:"",theme:"normal",c1:"#d0ad6c",c2:"#10231d",camp:{on:false,name:"",pct:10,cat:"all"}};
 let D={s:{...DEF},cats:[],items:[],orders:[],tables:[],me:null};
 const P=new URLSearchParams(location.search),MASA=P.get("masa")||"",KEY=P.get("k")||"";
 const base=location.origin+location.pathname;
 const redraw=()=>{if(!document.activeElement||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))draw()};
 onSnapshot(doc(db,"settings","main"),d=>{D.s={...DEF,...(d.data()||{})};redraw()},()=>{});
-onSnapshot(query(collection(db,"categories"),orderBy("order")),q=>{D.cats=q.docs.map(d=>({id:d.id,...d.data()}));redraw()},()=>{});
-onSnapshot(collection(db,"items"),q=>{D.items=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));redraw()},()=>{});
+const hsh=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return(h>>>0).toString(36)};
+let unsubSnap=null,unsubCols=[],pubT=null,pubBusy=false;const loaded={c:0,i:0};
+const stopCols=()=>{unsubCols.forEach(u=>u());unsubCols=[]};
+const stopSnap=()=>{unsubSnap&&unsubSnap();unsubSnap=null};
+const schedPub=()=>{if(!admin)return;clearTimeout(pubT);pubT=setTimeout(publishMenu,2500)};
+function startCols(){if(unsubCols.length)return;
+ unsubCols=[onSnapshot(query(collection(db,"categories"),orderBy("order")),q=>{D.cats=q.docs.map(d=>({id:d.id,...d.data()}));loaded.c=1;redraw();schedPub()},()=>{}),
+ onSnapshot(collection(db,"items"),q=>{D.items=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));loaded.i=1;redraw();schedPub()},()=>{})]}
+function startSnap(){if(unsubSnap)return;
+ unsubSnap=onSnapshot(collection(db,"menu"),q=>{if(admin)return;const m=q.docs.find(d=>d.id=="meta");if(!m){startCols();return}stopCols();
+  D.cats=[...(m.data().cats||[])].sort((a,b)=>(a.order||0)-(b.order||0));
+  D.items=q.docs.filter(d=>/^s\d+$/.test(d.id)).sort((a,b)=>+a.id.slice(1)-+b.id.slice(1)).flatMap(d=>d.data().items||[]).sort((a,b)=>(a.order||0)-(b.order||0));redraw()},()=>{startCols()})}
+async function publishMenu(){if(pubBusy||!admin||!loaded.c||!loaded.i)return;pubBusy=true;
+ try{const cats=D.cats.map(c=>({id:c.id,name:c.name||"",order:c.order||0,...(c.opts&&c.opts.length?{opts:c.opts}:{})})),items=[...D.items],sig=hsh(JSON.stringify([cats,items])),m=await getDoc(doc(db,"menu","meta"));
+  if(!(m.exists()&&m.data().sig===sig)){const ch=[];let cur=[],sz=0;items.forEach(it=>{const l=JSON.stringify(it).length;if(cur.length&&sz+l>600000){ch.push(cur);cur=[];sz=0}cur.push(it);sz+=l});ch.push(cur);
+   const b=writeBatch(db);ch.forEach((c,i)=>b.set(doc(db,"menu","s"+i),{items:c}));const old=m.exists()?m.data().n||0:0;for(let i=ch.length;i<old;i++)b.delete(doc(db,"menu","s"+i));
+   b.set(doc(db,"menu","meta"),{cats,n:ch.length,sig,t:serverTimestamp()});await b.commit()}}catch(e){console.warn("menu publish",e)}
+ pubBusy=false}
+startSnap();
 let unsubO=null,unsubT=null,first=true;
 let AC;const unlock=()=>{try{AC=AC||new AudioContext();AC.resume()}catch(e){}};document.addEventListener("click",unlock);document.addEventListener("touchstart",unlock);
 const sndOn=()=>{try{return localStorage.getItem("snd")!=="0"}catch(e){return true}};
@@ -104,8 +148,9 @@ function watchTables(){unsubT&&unsubT();unsubT=null;if(admin)unsubT=onSnapshot(c
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 onAuthStateChanged(auth,async u=>{staff=admin=false;D.me=u;
  if(u&&u.emailVerified){const em=(u.email||"").toLowerCase();try{admin=(await getDoc(doc(db,"admins",em))).exists();staff=admin||(await getDoc(doc(db,"staff",em))).exists()}catch(e){}}
+ if(admin){stopSnap();startCols();schedPub()}else startSnap();
  watchOrders();watchTables();if(admin)loadRep();draw()});
-const shrink=f=>new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,520/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.72))};im.onerror=rej;im.src=u});
+const shrink=f=>new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,400/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.66))};im.onerror=rej;im.src=u});
 async function seedDb(){const x=seed(),b=writeBatch(db);delete x.s.n;b.set(doc(db,"settings","main"),x.s);x.cats.forEach((c,i)=>b.set(doc(db,"categories",c.id),{name:c.name,order:i}));x.items.forEach((it,k)=>{const{id,...r}=it;b.set(doc(db,"items",id),{...r,sold:false,order:k})});await b.commit()}
 const rk=()=>crypto.randomUUID().replace(/-/g,"").slice(0,12);
 async function reseedMenu(){const x=seed(),p=Date.now().toString(36)+"-",ops=[];
@@ -178,11 +223,11 @@ anneler:{n:"Anneler Günü",bg:"#3d1f35",ac:"#ffc2d9",e:["🌷","💐","🧁","�
 yilbasi:{n:"Yılbaşı",bg:"#14233f",ac:"#cfe8ff",e:["❄️","🎄","⛄","🍪","⭐"]}};
 const WEB='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1.2"><path d="M0 0L150 0M0 0L135 55M0 0L100 100M0 0L55 135M0 0L0 150"/><path d="M38 0Q34 30 0 38M75 0Q68 62 0 75M112 0Q100 95 0 112M150 0Q130 130 0 150"/></svg>';
 const bgcss=u=>"url('data:image/svg+xml,"+encodeURIComponent(u)+"')";
-function applyBg(){const p=th(),el=document.getElementById("bgl");if(!p.e){el.style.backgroundImage="none";el.innerHTML="";return}
+function applyBg(){const p=th(),el=document.getElementById("bgl");if(!p.e){el.style.backgroundImage="linear-gradient(color-mix(in srgb,var(--ink) 5%,transparent) 2px,transparent 2px),linear-gradient(90deg,color-mix(in srgb,var(--ink) 5%,transparent) 2px,transparent 2px)";el.style.backgroundSize="34px 34px";el.innerHTML="";return}
 const pos=[[18,34,-14],[96,22,10],[56,84,-8],[128,98,16],[22,136,12],[92,146,-12]];
-const svg='<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">'+pos.map((q,i)=>`<text x="${q[0]}" y="${q[1]}" font-size="26" opacity=".17" transform="rotate(${q[2]} ${q[0]} ${q[1]})">${p.e[i%p.e.length]}</text>`).join("")+"</svg>";
-el.style.backgroundImage=bgcss(svg);
-el.innerHTML=p.web?`<div class="web" style="background-image:${bgcss(WEB)}"></div><div class="web r" style="background-image:${bgcss(WEB)}"></div>`:""}
+const svg='<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">'+pos.map((q,i)=>`<text x="${q[0]}" y="${q[1]}" font-size="30" opacity=".26" transform="rotate(${q[2]} ${q[0]} ${q[1]})">${p.e[i%p.e.length]}</text>`).join("")+"</svg>";
+el.style.backgroundImage=bgcss(svg);el.style.backgroundSize="160px 160px";
+el.innerHTML=`<div class="bigE" style="left:-14px;bottom:-10px">${p.e[0]}</div><div class="bigE" style="right:-10px;top:34%;transform:rotate(14deg)">${p.e[1]}</div>`+(p.web?`<div class="web" style="background-image:${bgcss(WEB)}"></div><div class="web r" style="background-image:${bgcss(WEB)}"></div>`:"")}
 const th=()=>PRE[D.s.theme]||PRE.normal;
 const eff=i=>{const c=D.s.camp;return c&&c.on&&c.pct>0&&(c.cat=="all"||c.cat==i.c)?Math.round(i.p*(100-c.pct)/100):i.p};
 function applyTheme(){const p=th(),s=D.s,bg=p.bg||s.c2,ac=p.ac||s.c1,r=document.documentElement.style,h=bg.replace("#",""),L=parseInt(h.slice(0,2),16)*.299+parseInt(h.slice(2,4),16)*.587+parseInt(h.slice(4,6),16)*.114;r.setProperty("--bg",bg);r.setProperty("--gold",ac);r.setProperty("--ink",L>150?"#1d1a16":"#f3ead8")}
