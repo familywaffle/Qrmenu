@@ -141,9 +141,10 @@ const sndOn=()=>{try{return localStorage.getItem("snd")!=="0"}catch(e){return tr
 const beep=force=>{if(!force&&!sndOn())return;try{unlock();const n=AC.currentTime;[[784,0],[988,.4],[1319,.8]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(.0001,n+d);g.gain.linearRampToValueAtTime(.3,n+d+.03);g.gain.exponentialRampToValueAtTime(.001,n+d+1.2);o.connect(g);g.connect(AC.destination);o.start(n+d);o.stop(n+d+1.25)});navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}};
 const dayStart=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const mapO=d=>({id:d.id,...d.data(),t:d.data().t?.toMillis?.()||Date.now()});
-function watchOrders(){unsubO&&unsubO();unsubO=null;first=true;
+let unsubM=null;
+function watchOrders(){unsubO&&unsubO();unsubO=null;unsubM&&unsubM();unsubM=null;first=true;
  if(staff)unsubO=onSnapshot(query(collection(db,"orders"),where("t",">=",Timestamp.fromMillis(dayStart().getTime()-6*36e5)),orderBy("t","desc"),limit(1000)),q=>{D.orders=q.docs.map(mapO);if(!first&&q.docChanges().some(c=>c.type=="added"))beep();first=false;draw()},()=>{});
- else if(my)unsubO=onSnapshot(doc(db,"orders",my),d=>{const o=d.exists()?mapO(d):null;D.orders=o?[o]:[];if(o){if(lastSt&&lastSt.id==o.id&&lastSt.st!="done"&&o.st=="done")notifyReady(o);lastSt={id:o.id,st:o.st}}redraw()},()=>{})}
+ if(my)unsubM=onSnapshot(doc(db,"orders",my),d=>{const o=d.exists()?mapO(d):null;if(!staff)D.orders=o?[o]:[];if(o){if(lastSt&&lastSt.id==o.id&&lastSt.st!="done"&&o.st=="done")notifyReady(o);lastSt={id:o.id,st:o.st}}redraw()},()=>{})}
 function watchTables(){unsubT&&unsubT();unsubT=null;if(admin)unsubT=onSnapshot(collection(db,"tables"),q=>{D.tables=q.docs.map(d=>({id:d.id,...d.data()}));redraw()},()=>{})}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 onAuthStateChanged(auth,async u=>{staff=admin=false;D.me=u;
@@ -292,7 +293,8 @@ function yon(){
  h+=`<button class="btn" data-ai>+ Ürün ekle</button></div>`;return h}
 function login(t){const u=D.me;return `<div class="wrap" style="text-align:center;padding-top:70px"><h2 style="font-size:36px">${t} girişi</h2><p class="muted">Yalnızca işletmenin yetkili Google hesapları girebilir.</p>${u?`<p style="color:var(--bad)">${esc(u.email)} hesabının bu sayfaya yetkisi yok.</p><button class="btn alt" data-out>Çıkış yap</button>`:`<button class="btn" data-login>Google ile giriş yap</button>`}</div>`}
 
-function draw(){applyTheme();applyBg();navr();const r=route();$("#app").innerHTML=(r=="kasa"?kasa():r=="yonetim"?yon():menu())+(sheet=="cart"?cartSheet():"")+(sheet=="opt"?optSheet():"")+(zoom?zoomView():"")+(readyId?readyView():"");window.scrollTo&&0}
+let _r="",_sk="";
+function draw(){applyTheme();applyBg();navr();const r=route(),y=scrollY,sc=document.querySelector(".sheet>div"),sk=sheet+"|"+(osel&&osel.id),st=sc&&_sk===sk?sc.scrollTop:0;$("#app").innerHTML=(r=="kasa"?kasa():r=="yonetim"?yon():menu())+(sheet=="cart"?cartSheet():"")+(sheet=="opt"?optSheet():"")+(zoom?zoomView():"")+(readyId?readyView():"");if(_r===r&&y)scrollTo(0,y);const nn=document.querySelector(".sheet>div");if(nn)nn.scrollTop=st;_sk=sk;_r=r}
 document.addEventListener("click",async e=>{const t=e.target.closest("[data-notif],[data-rdy],[data-zoom],[data-zx],[data-a],[data-m],[data-tab],[data-go],[data-x],[data-send],[data-oi],[data-oc],[data-oadd],[data-xg],[data-xd],[data-xa],[data-xr],[data-xo],[data-snd],[data-test],[data-rcp],[data-act],[data-cancel],[data-edit],[data-clear],[data-at],[data-dt],[data-print],[data-rep],[data-login],[data-out],[data-so],[data-di],[data-ai],[data-ac],[data-dc],[data-close],[data-pal],[data-seed],[data-reseed],[data-dl],[data-ri],[data-mk]");if(!t)return;
  const d=t.dataset;if(d.close!==undefined&&e.target!==t)return;
  try{
@@ -305,7 +307,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-noti
  else if(d.x!==undefined||d.close!==undefined){nm=$("#nm")?.value||nm;note=$("#nt")?.value||note;sheet=null}
  else if(d.send!==undefined){await send();return}
  else if(d.oi){osel={id:d.oi,s:{}};sheet="opt"}
- else if(d.oc){const [gi,ci]=d.oc.split("|").map(Number),i=D.items.find(x=>x.id==osel.id),g=og(i)[gi],cur=osel.s[gi]||[];osel.s[gi]=g.multi?(cur.includes(ci)?cur.filter(x=>x!=ci):[...cur,ci]):(cur.includes(ci)?[]:[ci])}
+ else if(d.oc){const [gi,ci]=d.oc.split("|").map(Number),i=D.items.find(x=>x.id==osel.id),g=og(i)[gi],cur=osel.s[gi]||[];osel.s[gi]=g.multi?(cur.includes(ci)?cur.filter(x=>x!=ci):[...cur,ci]):(cur.includes(ci)?[]:[ci]);const e2=$("#err");if(e2)e2.textContent="";t.closest(".card").querySelectorAll(".opt").forEach(b=>{const c2=+b.dataset.oc.split("|")[1],on=(osel.s[gi]||[]).includes(c2),sp=b.firstElementChild;b.classList.toggle("on",on);sp.textContent=(g.multi?(on?"☑":"☐"):(on?"●":"○"))+sp.textContent.slice(1)});return}
  else if(d.oadd!==undefined){const i=D.items.find(x=>x.id==osel.id),gs=og(i);for(let gi=0;gi<gs.length;gi++)if(gs[gi].req&&!(osel.s[gi]||[]).length){$("#err").textContent=`Lütfen "${gs[gi].name}" seçin.`;return}
   const o=[];gs.forEach((g,gi)=>(osel.s[gi]||[]).sort((a,b)=>a-b).forEach(ci=>o.push({g:g.name,n:g.choices[ci].n})));const k=ckey(i.id,o);if(cart[k])cart[k].q++;else cart[k]={id:i.id,q:1,o};sheet=null;osel=null}
  else if(d.xo){D.xo={...D.xo,[d.xo]:!D.xo?.[d.xo]}}
