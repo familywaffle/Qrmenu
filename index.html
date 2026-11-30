@@ -140,9 +140,10 @@ let AC;const unlock=()=>{try{AC=AC||new AudioContext();AC.resume()}catch(e){}};d
 const sndOn=()=>{try{return localStorage.getItem("snd")!=="0"}catch(e){return true}};
 const beep=force=>{if(!force&&!sndOn())return;try{unlock();const n=AC.currentTime;[[784,0],[988,.4],[1319,.8]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(.0001,n+d);g.gain.linearRampToValueAtTime(.3,n+d+.03);g.gain.exponentialRampToValueAtTime(.001,n+d+1.2);o.connect(g);g.connect(AC.destination);o.start(n+d);o.stop(n+d+1.25)});navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}};
 const dayStart=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
-const mapO=d=>({id:d.id,...d.data(),t:d.data().t?.toMillis?.()||Date.now()});
-let unsubM=null;
-function watchOrders(){unsubO&&unsubO();unsubO=null;unsubM&&unsubM();unsubM=null;first=true;
+const mapO=d=>({id:d.id,...d.data(),t:d.data().t?.toMillis?.()||Date.now(),da:d.data().doneAt?.toMillis?.()||0});
+let unsubM=null,unsubC=null;
+function watchOrders(){unsubO&&unsubO();unsubO=null;unsubM&&unsubM();unsubM=null;first=true;unsubC&&unsubC();unsubC=null;
+ if(staff)unsubC=onSnapshot(query(collection(db,"closings"),orderBy("t","desc"),limit(1)),q=>{D.lastClose=q.docs[0]?.data().t?.toMillis?.()||0;redraw()},()=>{});
  if(staff)unsubO=onSnapshot(query(collection(db,"orders"),where("t",">=",Timestamp.fromMillis(dayStart().getTime()-6*36e5)),orderBy("t","desc"),limit(1000)),q=>{D.orders=q.docs.map(mapO);if(!first&&q.docChanges().some(c=>c.type=="added"))beep();first=false;draw()},()=>{});
  if(my)unsubM=onSnapshot(doc(db,"orders",my),d=>{const o=d.exists()?mapO(d):null;if(!staff)D.orders=o?[o]:[];if(o){if(lastSt&&lastSt.id==o.id&&lastSt.st!="done"&&o.st=="done")notifyReady(o);lastSt={id:o.id,st:o.st}}redraw()},()=>{})}
 function watchTables(){unsubT&&unsubT();unsubT=null;if(admin)unsubT=onSnapshot(collection(db,"tables"),q=>{D.tables=q.docs.map(d=>({id:d.id,...d.data()}));redraw()},()=>{})}
@@ -162,6 +163,19 @@ async function reseedMenu(){const x=seed(),p=Date.now().toString(36)+"-",ops=[];
 let _cl=0;
 async function cleanOld(){if(!admin)return 0;let tot=0;try{const lim=Timestamp.fromMillis(Date.now()-90*864e5);
  for(let r=0;r<10;r++){const q=await getDocs(query(collection(db,"orders"),where("t","<",lim),orderBy("t"),limit(400)));if(q.empty)break;const b=writeBatch(db);q.docs.forEach(d=>b.delete(d.ref));await b.commit();tot+=q.size;if(q.size<400)break}}catch(e){console.warn("temizlik",e)}return tot}
+const RCSS='@page{size:80mm auto;margin:2mm}*{box-sizing:border-box}html,body{margin:0;padding:0;width:100%}body{font:700 16px/1.35 Arial,Helvetica,sans-serif;color:#000;padding:0 1mm;-webkit-text-stroke:.35px #000;-webkit-print-color-adjust:exact}h1{font-size:24px;text-align:center;margin:0 0 4px;overflow-wrap:anywhere}.c{text-align:center}.r{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.r span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.r span:last-child{white-space:nowrap}.o{padding-left:10px;font-size:14px}hr{border:0;border-top:2px dashed #000;margin:7px 0}hr.s{border-top:1px dotted #000;margin:5px 0}.t{font-size:22px;font-weight:800}';
+function printHtml(html){const f=document.createElement("iframe");f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(f);const w=f.contentWindow;w.document.open();w.document.write(html);w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(e){}setTimeout(()=>f.remove(),3000)},300)}
+function printDayEnd(L,total,since,closed){const m=n=>Number(n).toLocaleString("tr-TR")+" TL",f=ms=>new Date(ms).toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+ const body=L.map(o=>`<div class="r"><span>#${esc(o.no)} ${who(o)}</span><span>${new Date(o.da||o.t).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</span></div>${lineList(o).map(l=>`<div class="r o"><span>${l.q} x ${esc(l.n)}</span><span>${m(l.q*l.p)}</span></div>`).join("")}<hr class="s">`).join("");
+ printHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Gün sonu</title><style>${RCSS}</style></head><body><h1>${esc(D.s.title)}</h1><div class="c">GÜN SONU FİŞİ${closed?"":" (ara fiş)"}</div><div class="c">${f(since)} - ${f(Date.now())}</div><hr>${body}<div class="r"><span>Sipariş sayısı</span><span>${L.length}</span></div><hr><div class="r t"><span>GENEL TOPLAM</span><span>${m(total)}</span></div></body></html>`)}
+async function dayEnd(close){
+ const since=D.lastClose||Date.now()-864e5;let L=[];
+ try{const q=await getDocs(query(collection(db,"orders"),where("doneAt",">=",Timestamp.fromMillis(since)),orderBy("doneAt"),limit(1000)));L=q.docs.map(mapO).filter(o=>o.st=="done")}catch(e){alert("Siparişler okunamadı: "+(e.code||e.message));return}
+ if(!L.length){alert("Bu aralıkta tamamlanan sipariş yok.");return}
+ const total=L.reduce((a,o)=>a+(o.total??ototal(o)),0),open=D.orders.filter(o=>o.st=="new"||o.st=="preparing").length;
+ if(close&&!confirm("Gün sonu alınsın mı?\n"+L.length+" sipariş, toplam "+tl(total)+".\n"+(open?open+" açık sipariş fişe girmez, yeni güne kalır.\n":"")+"Fiş çıkacak ve ciro sıfırdan başlayacak."))return;
+ printDayEnd(L,total,since,close);
+ if(close)try{await addDoc(collection(db,"closings"),{t:serverTimestamp(),total,count:L.length})}catch(e){alert("Gün sonu kaydedilemedi: "+(e.code||e.message))}}
 async function makeTables(){const n=Math.min(200,Math.max(1,+$("#tc").value||0)),b=writeBatch(db);for(let i=1;i<=n;i++)if(!D.tables.some(t=>t.id==String(i)))b.set(doc(db,"tables",String(i)),{key:rk()});await b.commit()}
 async function addTable(){const n=Math.max(0,...D.tables.map(t=>+t.id||0))+1;await setDoc(doc(db,"tables",String(n)),{key:rk()})}
 function clearMine(){my=null;try{sessionStorage.removeItem("my")}catch(e){}if(!staff)D.orders=[];watchOrders()}
@@ -202,7 +216,7 @@ function printQRs(){const t=[...document.querySelectorAll(".qrsheet .qrt")].map(
  const f=document.createElement("iframe");f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(f);const w=f.contentWindow;w.document.open();w.document.write(html);w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(e){}setTimeout(()=>f.remove(),3000)},300)}
 function printReceipt(o){if(!o)return;const L=lineList(o),T=o.total??ototal(o),dt=new Date(o.t||Date.now()),m=n=>Number(n).toLocaleString("tr-TR")+" TL";
  const rows=L.map(l=>`<div class="r"><span>${l.q} x ${esc(l.n)}</span><span>${m(l.q*l.p)}</span></div>${l.o.map(x=>`<div class="o">+ ${esc(x)}</div>`).join("")}`).join("");
- const html=`<!doctype html><html><head><meta charset="utf-8"><title>Fiş</title><style>@page{size:80mm auto;margin:3mm}*{box-sizing:border-box}body{font:13px/1.4 "Courier New",monospace;width:72mm;margin:0;color:#000}h1{font-size:18px;text-align:center;margin:0 0 2px}.c{text-align:center}.r{display:flex;justify-content:space-between;gap:8px}.o{padding-left:12px;font-size:12px}hr{border:0;border-top:1px dashed #000;margin:6px 0}.t{font-size:16px;font-weight:bold}</style></head><body><h1>${esc(D.s.title)}</h1><div class="c">${dt.toLocaleDateString("tr-TR")} ${dt.toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</div><hr><div>Sipariş #${esc(o.no)}</div>${who(o)?`<div>${who(o)}</div>`:""}<hr>${rows}<hr><div class="r t"><span>TOPLAM</span><span>${m(T)}</span></div>${o.note?`<hr><div>Not: ${esc(o.note)}</div>`:""}<hr><div class="c">Afiyet olsun!</div></body></html>`;
+ const html=`<!doctype html><html><head><meta charset="utf-8"><title>Fiş</title><style>@page{size:80mm auto;margin:2mm}*{box-sizing:border-box}html,body{margin:0;padding:0;width:100%}body{font:700 16px/1.35 Arial,Helvetica,sans-serif;color:#000;padding:0 1mm;-webkit-text-stroke:.35px #000;-webkit-print-color-adjust:exact}h1{font-size:24px;text-align:center;margin:0 0 4px;overflow-wrap:anywhere}.c{text-align:center}.r{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.r span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.r span:last-child{white-space:nowrap}.o{padding-left:10px;font-size:14px;overflow-wrap:anywhere}hr{border:0;border-top:2px dashed #000;margin:7px 0}.t{font-size:22px;font-weight:800}</style></head><body><h1>${esc(D.s.title)}</h1><div class="c">${dt.toLocaleDateString("tr-TR")} ${dt.toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</div><hr><div>Sipariş #${esc(o.no)}</div>${who(o)?`<div>${who(o)}</div>`:""}<hr>${rows}<hr><div class="r t"><span>TOPLAM</span><span>${m(T)}</span></div>${o.note?`<hr><div>Not: ${esc(o.note)}</div>`:""}<hr><div class="c">Afiyet olsun!</div></body></html>`;
  const f=document.createElement("iframe");f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(f);const w=f.contentWindow;w.document.open();w.document.write(html);w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(e){}setTimeout(()=>f.remove(),3000)},300)}
 const qrOnly=()=>`<div class="card qrsheet"><h3 class="noprint">Menü QR kodu</h3><p class="muted noprint">Self servis için tek QR yeterli. Yazdırıp tezgâha veya masalara yerleştirin.</p><div style="max-width:240px;margin:auto">${qrTile("Menü için okutun",base)}</div><div class="noprint" style="margin-top:10px"><button class="btn alt" data-print>QR kodunu yazdır</button> <button class="btn alt" data-dl>Fotoğraf olarak indir</button></div></div>`;
 const tablesCard=()=>D.s.self?qrOnly():tablesCardT();
@@ -276,12 +290,12 @@ async function send(){
 
 function kasa(){
  if(!staff)return login("Kasa");
- const t0=dayStart().getTime(),td=D.orders.filter(o=>o.t>=t0&&o.st=="done"),ciro=td.reduce((a,o)=>a+(o.total??ototal(o)),0);
+ const t0=D.lastClose||dayStart().getTime(),td=D.orders.filter(o=>(o.da||o.t)>=t0&&o.st=="done"),ciro=td.reduce((a,o)=>a+(o.total??ototal(o)),0);
  const by=x=>D.orders.filter(o=>o.st==x),nw=by("new").reverse(),pr=by("preparing").reverse(),dn=by("done").slice(0,8);
  const btn=o=>o.st=="new"?`<button class="btn" data-act="${o.id}|preparing">Hazırlamaya başla</button>`:`<button class="btn" data-act="${o.id}|done">${D.s.self?"Hazır · ismi çağır":"Tamamla · masaya götür"}</button>`;
  const card=(o,a)=>`<div class="card"><div class="row"><b>#${esc(o.no)} · ${who(o)||"—"}</b><span class="muted">${new Date(o.t).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</span></div>${lineList(o).map(l=>`<div class="row" style="padding:2px 0"><span>${l.q} × ${esc(l.n)}${l.o.length?`<br><small class="muted">${l.o.map(x=>esc(x)).join(", ")}</small>`:""}</span><span>${tl(l.q*l.p)}</span></div>`).join("")}${o.note?`<div class="note">Not: ${esc(o.note)}</div>`:""}<div class="row"><b>${tl(o.total??ototal(o))}</b>${a?`<span style="display:flex;gap:6px"><button class="btn bad" data-act="${o.id}|cancelled">İptal</button>${o.st=="preparing"?`<button class="btn alt" data-rcp="${o.id}">🧾 Fiş</button>`:""}${btn(o)}</span>`:`<span style="display:flex;gap:6px;align-items:center"><button class="btn alt" data-rcp="${o.id}">🧾 Fişi yazdır</button><span class="badge">Tamamlandı</span></span>`}</div></div>`;
  return `<div class="wrap"><div class="stat"><h2 style="font-size:34px">Kasa</h2><span class="badge">${D.s.self?"Self servis modu":"Masa servisi modu"}</span><button class="btn alt" data-snd>${sndOn()?"🔔 Ses açık":"🔕 Ses kapalı"}</button><button class="btn alt" data-test>Sesi dene</button><button class="btn alt" style="margin-left:auto" data-out>Çıkış</button></div>
- <div class="card"><div class="muted">Bugünün cirosu</div><div class="big">${tl(ciro)}</div><div class="muted">${td.length} tamamlanan sipariş</div></div>
+ <div class="card"><div class="muted">${D.lastClose?"Son gün sonundan beri ciro":"Bugünün cirosu"}</div><div class="big">${tl(ciro)}</div><div class="muted">${td.length} tamamlanan sipariş</div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-dayend>🧾 Gün sonu fişi (günü kapat)</button><button class="btn alt" data-dayint>Ara fişi yazdır</button></div></div>
  <div class="grid c3"><div style="grid-column:span 2"><h3>Yeni siparişler (${nw.length})</h3>${nw.map(o=>card(o,1)).join("")||`<p class="muted">Yeni sipariş bekleniyor.</p>`}<h3>Hazırlanıyor (${pr.length})</h3>${pr.map(o=>card(o,1)).join("")||`<p class="muted">Hazırlanan sipariş yok.</p>`}</div><div><h3>Son tamamlananlar</h3>${dn.map(o=>card(o,0)).join("")||`<p class="muted">Henüz yok.</p>`}</div></div></div>`}
 function yon(){
  if(!admin)return login("Yönetim");
@@ -298,7 +312,7 @@ function login(t){const u=D.me;return `<div class="wrap" style="text-align:cente
 
 let _r="",_sk="";
 function draw(){applyTheme();applyBg();navr();const r=route(),y=scrollY,sc=document.querySelector(".sheet>div"),sk=sheet+"|"+(osel&&osel.id),st=sc&&_sk===sk?sc.scrollTop:0;$("#app").innerHTML=(r=="kasa"?kasa():r=="yonetim"?yon():menu())+(sheet=="cart"?cartSheet():"")+(sheet=="opt"?optSheet():"")+(zoom?zoomView():"")+(readyId?readyView():"");if(_r===r&&y)scrollTo(0,y);const nn=document.querySelector(".sheet>div");if(nn)nn.scrollTop=st;_sk=sk;_r=r}
-document.addEventListener("click",async e=>{const t=e.target.closest("[data-notif],[data-rdy],[data-zoom],[data-zx],[data-a],[data-m],[data-tab],[data-go],[data-x],[data-send],[data-oi],[data-oc],[data-oadd],[data-xg],[data-xd],[data-xa],[data-xr],[data-xo],[data-snd],[data-test],[data-rcp],[data-act],[data-cancel],[data-edit],[data-clear],[data-at],[data-dt],[data-print],[data-rep],[data-login],[data-out],[data-so],[data-di],[data-ai],[data-ac],[data-dc],[data-close],[data-pal],[data-clean],[data-seed],[data-reseed],[data-dl],[data-ri],[data-mk]");if(!t)return;
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-notif],[data-rdy],[data-zoom],[data-zx],[data-a],[data-m],[data-tab],[data-go],[data-x],[data-send],[data-oi],[data-oc],[data-oadd],[data-xg],[data-xd],[data-xa],[data-xr],[data-xo],[data-snd],[data-test],[data-rcp],[data-act],[data-cancel],[data-edit],[data-clear],[data-at],[data-dt],[data-print],[data-rep],[data-login],[data-out],[data-so],[data-di],[data-ai],[data-ac],[data-dc],[data-close],[data-pal],[data-dayend],[data-dayint],[data-clean],[data-seed],[data-reseed],[data-dl],[data-ri],[data-mk]");if(!t)return;
  const d=t.dataset;if(d.close!==undefined&&e.target!==t)return;
  try{
  if(d.zoom){zoom=d.zoom}
@@ -330,6 +344,8 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-noti
  else if(d.dt){if(confirm("Masa "+d.dt+" silinsin mi? Bu masanın QR kodu çalışmaz olur."))await deleteDoc(doc(db,"tables",d.dt))}
  else if(d.notif!==undefined){try{await Notification.requestPermission()}catch(e){}}
  else if(d.rdy!==undefined){readyId=null;document.title=origTitle}
+ else if(d.dayend!==undefined){await dayEnd(true)}
+ else if(d.dayint!==undefined){await dayEnd(false)}
  else if(d.clean!==undefined){const n=await cleanOld();alert(n+" eski sipariş silindi.")}
  else if(d.ri){if(confirm("Bu ürünün fotoğrafı silinsin mi?"))await updateDoc(doc(db,"items",d.ri),{img:deleteField()})}
  else if(d.dl!==undefined){dlQR();return}
